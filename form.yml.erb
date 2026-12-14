@@ -8,6 +8,11 @@ _pick = ->(name) { File.readable?(File.join(_site_partials, name)) ? File.join(_
 _partial_path = _pick.call('resource_discovery.erb')
 ERB.new(File.read(_partial_path)).result(binding)
 
+# Maximum number of nodes a user may request (bc_num_slots -> --nodes / --ntasks
+# in submit.yml.erb). Multi-node rendering is limited to members of the listed
+# Unix groups (Tufts-specific: 'hpctools', 'blender'), who may use up to 6 nodes;
+# everyone else is limited to a single node. Change the group names and limits
+# for your site.
 if (OodSupport::User.new.groups.map(&:name) & ['hpctools', 'blender']).any?
   max_slots = 6
 else
