@@ -97,6 +97,22 @@ If your site does not use QOS at all, make `fixed_qos` return `{}`, `lab_qos` re
 
 `resource_discovery.erb` also has two Tufts-specific defaults near the top, `@always_shown_partitions` and `@mixed_use_partitions` (both `%w[preempt]`), which control which partitions are always listed and which offer a "None (CPU only)" GPU choice. Edit them there, or set them in `form.yml.erb` before the partial is loaded.
 
+#### What `form.js` does
+
+`form.js` runs in the browser on the app's launch form. It is a generic companion to `resource_discovery.erb`: it reads the Slurm data that the partial embeds in the page and keeps the form fields consistent as the user changes them. It does not normally need site edits.
+
+**Partition and GPU-aware fields.** On page load, and whenever the partition or GPU type changes:
+
+| Function | What it does |
+|---|---|
+| `repopulateGpuTypesForPartition` | Rebuilds the GPU type list to show only the GPUs in the selected partition. On partitions with no GPUs it hides the GPU field and submits a blank value. |
+| `updateGpuAvailabilityWarning` | Shows a dismissible warning if the chosen GPU type has no free nodes right now. |
+| `updateNumGpusForPartition` | Sets the limit on a GPU count field, or hides it for CPU-only choices. This app has no GPU count field, so it does nothing here. |
+| `updateCoresForPartition` | Sets the maximum cores for the partition and GPU, lowers the current value if it is over, and updates the help text. |
+| `updateMemoryForPartition` | Does the same for memory (MB converted to GB and rounded down, so it never offers more than a node has). |
+| `updateHoursForPartition` | Does the same for hours, using the partition's time limit. |
+
+
 ### 4. Verify
 
 <!-- Batch Connect: -->
