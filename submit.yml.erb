@@ -11,13 +11,28 @@ script:
     - "--time=<%= bc_num_hours %>:00:00"
     - "--partition=<%= partition %>"
     - "--error=output.err"
+    - "--error=output.err"
 <%
   selected_gpu = gpu_type.to_s.strip
-  gres_name = selected_gpu.split('-', 2).first unless selected_gpu.empty? || selected_gpu == 'none'
+  gres_name = selected_gpu.split('-', 2).first unless selected_gpu.empty? || selected_gpu == 'none' || selected_gpu == 'any'
 %>
-<% if gres_name %>
+<% if selected_gpu == 'any' %>
+    - "--gres=gpu:1"
+<% elsif gres_name %>
     - "--gres=gpu:<%= gres_name %>:1"
 <% if selected_gpu.include?('-') %>
     - "--constraint=<%= selected_gpu %>"
 <% end %>
 <% end %>
+<%-
+  # QOS rules live in the shared partition_qos.rb (preempt -> preempt,
+  # lab partitions -> normal-contrib, interactive only where allowed).
+  # Prefer the site-wide copy; fall back to the one bundled with this app.
+  _qos_path = '/etc/ood/config/apps/dashboard/batch_connect/partials/partition_qos.rb'
+  _qos_path = File.join(File.dirname(__FILE__), 'partition_qos.rb') unless File.readable?(_qos_path)
+  load _qos_path
+  qos = PartitionQos.qos_for(partition, (ta_qos if defined?(ta_qos)))
+-%>
+<%- if qos -%>
+    - "--qos=<%= qos %>"
+<%- end -%>

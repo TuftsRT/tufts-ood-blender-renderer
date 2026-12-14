@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-
+module purge
 module load <%= context.version %>
 
 hostname
 pwd
+nvidia-smi
 
 if [ -z "$OUTPUT_DIR" ]; then
   echo "Error: OUTPUT_DIR is empty or unset."

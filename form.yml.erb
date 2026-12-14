@@ -1,14 +1,25 @@
 <%
 @partition_filter = :gpu
-_partial_path = File.expand_path('partials/resource_discovery.erb', __dir__)
-_resource_result = ERB.new(File.read(_partial_path)).result(binding)
+# Prefer the site-wide partials; fall back to the copies bundled with this app.
+_site_partials = '/etc/ood/config/apps/dashboard/batch_connect/partials'
+_local_partials = File.dirname(__FILE__)
+_pick = ->(name) { File.readable?(File.join(_site_partials, name)) ? File.join(_site_partials, name) : File.join(_local_partials, name) }
+@partition_qos_path = _pick.call('partition_qos.rb')
+_partial_path = _pick.call('resource_discovery.erb')
+ERB.new(File.read(_partial_path)).result(binding)
 
+# Maximum number of nodes a user may request (bc_num_slots -> --nodes / --ntasks
+# in submit.yml.erb). Multi-node rendering is limited to members of the listed
+# Unix groups (Tufts-specific: 'hpctools', 'blender'), who may use up to 6 nodes;
+# everyone else is limited to a single node. Change the group names and limits
+# for your site.
 if (OodSupport::User.new.groups.map(&:name) & ['hpctools', 'blender']).any?
   max_slots = 6
 else
-  max_slots = 2
+  max_slots = 1
 end
 %>
+
 
 ---
 cluster: "pax" #Set to your cluster name
@@ -39,6 +50,8 @@ attributes:
     label: Blender Version
     widget: select
     options:
+      - ["5.2.2", "blender/5.2.2"]
+      - ["4.5.4", "blender/4.5.4"]
       - ["4.2.5", "modtree/deprecated blender/4.2.5 cuda/11.7"] # Our clusters modules, you probably need to change these for your own cluster, see Readme.md.
 
   bc_num_slots:
