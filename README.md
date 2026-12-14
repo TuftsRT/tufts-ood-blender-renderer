@@ -47,7 +47,57 @@ Note: `modtree/deprecated` is proprietary to our cluster, and can be removed.
 
 Also set the value of cluster: to the proper name for your site.
 
-### 3. Verify
+### 3. Partition, GPU and QOS discovery partials
+
+The form builds its partition, GPU type, cores, memory and hours fields from live Slurm data (`scontrol` / `sinfo`) using two shared files bundled with this app:
+
+| File | Purpose |
+|------|---------|
+| `resource_discovery.erb` | Queries Slurm and generates the partition, GPU type, cores, memory and hours form fields. |
+| `partition_qos.rb` | Partition and Slurm QOS rules: which partitions are public or lab-owned, and which `--qos` each job is submitted with. |
+
+`form.yml.erb` and `submit.yml.erb` look for each file in the site-wide partials directory first, and fall back to the copy in this app's directory if it is not there:
+
+```
+/etc/ood/config/apps/dashboard/batch_connect/partials/
+```
+
+Choose one of the following:
+
+**Option A: Use the bundled copies (simplest).** Do nothing. The app uses `partition_qos.rb` and `resource_discovery.erb` from its own directory. Edit them in place for your site (see below). Note that your edits will need to be carried forward when you pull new versions of the app.
+
+**Option B: Install them site-wide (recommended if you run several apps that use them).** Copy them into the OOD partials directory so that every app shares one copy, and your site's edits live outside the app's git checkout:
+
+```bash
+sudo mkdir -p /etc/ood/config/apps/dashboard/batch_connect/partials
+sudo cp partition_qos.rb resource_discovery.erb /etc/ood/config/apps/dashboard/batch_connect/partials/
+```
+
+When a file exists in `/etc/ood/...`, the bundled copy of that file is ignored. Each file is checked separately, so you can install one site-wide and use the bundled copy of the other.
+
+#### Site-specific rules in `partition_qos.rb`
+
+**The bundled `partition_qos.rb` contains Tufts' partition and QOS rules. You will almost certainly need to edit it for your cluster.** Submitting with a QOS that does not exist on your cluster will cause Slurm to reject the job. The values to review are:
+
+| Method | Tufts value | Meaning |
+|--------|-------------|---------|
+| `public_partitions` | `batch gpu preempt blackwell` | Shared partitions. **Every other partition a user can see is treated as a lab (owned) partition.** |
+| `fixed_qos` | `preempt => preempt` | Partitions that always submit with a specific QOS. |
+| `lab_qos` | `normal-contrib` | QOS used for every lab partition. Return `nil` to submit without `--qos`. |
+| `no_interactive_partitions` | `preempt blackwell` | Public partitions where "Request priority start" (`--qos=interactive`) is not allowed. |
+
+The resulting submit rules at Tufts are:
+
+- `preempt` → `--qos=preempt`
+- lab partitions → `--qos=normal-contrib`
+- `blackwell` → no `--qos`
+- `batch`, `gpu` → `--qos=interactive` if "Request priority start" is checked, otherwise no `--qos`
+
+If your site does not use QOS at all, make `fixed_qos` return `{}`, `lab_qos` return `nil`, and list all of your partitions in `public_partitions` and `no_interactive_partitions`; no `--qos` will then be added to jobs.
+
+`resource_discovery.erb` also has two Tufts-specific defaults near the top, `@always_shown_partitions` and `@mixed_use_partitions` (both `%w[preempt]`), which control which partitions are always listed and which offer a "None (CPU only)" GPU choice. Edit them there, or set them in `form.yml.erb` before the partial is loaded.
+
+### 4. Verify
 
 <!-- Batch Connect: -->
 No OOD restart is needed (Batch Connect apps are detected automatically). Visit your OOD dashboard and look for **[App Name]** under **Interactive Apps > [Category]**.

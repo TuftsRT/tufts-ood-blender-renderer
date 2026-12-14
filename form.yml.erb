@@ -1,7 +1,11 @@
 <%
 @partition_filter = :gpu
-@partition_qos_path = '/etc/ood/config/apps/dashboard/batch_connect/partials/partition_qos.rb'
-_partial_path = '/etc/ood/config/apps/dashboard/batch_connect/partials/resource_discovery.erb'
+# Prefer the site-wide partials; fall back to the copies bundled with this app.
+_site_partials = '/etc/ood/config/apps/dashboard/batch_connect/partials'
+_local_partials = File.dirname(__FILE__)
+_pick = ->(name) { File.readable?(File.join(_site_partials, name)) ? File.join(_site_partials, name) : File.join(_local_partials, name) }
+@partition_qos_path = _pick.call('partition_qos.rb')
+_partial_path = _pick.call('resource_discovery.erb')
 ERB.new(File.read(_partial_path)).result(binding)
 
 if (OodSupport::User.new.groups.map(&:name) & ['hpctools', 'blender']).any?
